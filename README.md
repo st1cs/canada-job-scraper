@@ -24,7 +24,7 @@ To install only the JavaScript dependencies when Chromium is managed separately 
 PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install -g canada-job-scraper
 ```
 
-For local development from a source checkout, use `npm install` instead. No Job Bank account, SMTP settings or other Job Bank credentials are required. Stdio needs no application secret; the HTTP transport requires a bearer token.
+For local development from a source checkout, use `npm install` instead. No Job Bank account, SMTP settings, application secrets or other credentials are required.
 
 ## Run the MCP server
 
@@ -41,7 +41,7 @@ npm start
 # equivalent: node index.js
 ```
 
-The default MCP transport is stdio. stdout is reserved for MCP JSON-RPC; diagnostics go to stderr. No network port is opened. Normally an MCP client starts this command automatically instead of the user running it in a terminal.
+The server communicates over stdio. stdout is reserved for MCP JSON-RPC; diagnostics go to stderr. No network port is opened. Normally an MCP client starts this command automatically instead of the user running it in a terminal.
 
 Available scraper modes after global installation:
 
@@ -54,34 +54,6 @@ SCRAPER_MODE=auto canada-job-scraper
 - `http`: use Node.js `fetch` only.
 - `browser`: force Playwright for the complete operation.
 - `auto`: try HTTP first and restart the operation in Chromium after a network error or unexpected response. This is the default.
-
-### Streamable HTTP transport
-
-Set `MCP_TRANSPORT=http` to expose the same two tools at `http://127.0.0.1:3000/mcp`. A random bearer token of at least 32 bytes is mandatory:
-
-```sh
-openssl rand -hex 32
-```
-
-Supply the generated value through a secret manager or protected service environment, not in source control or a client URL:
-
-```sh
-MCP_TRANSPORT=http \
-MCP_BEARER_TOKEN='replace-with-the-generated-token' \
-npm start
-```
-
-Clients must send `Authorization: Bearer <token>`. The endpoint is stateless and supports JSON responses and SSE. The server limits request bodies to 64 KiB, validates `Host` and `Origin`, applies HTTP timeouts and closes active MCP handlers during shutdown.
-
-The default listener is loopback-only. For remote access, prefer an SSH tunnel:
-
-```sh
-ssh -N -L 3000:127.0.0.1:3000 user@vps
-```
-
-If a public endpoint is necessary, keep the application on `127.0.0.1` and put it behind an HTTPS reverse proxy. Set `MCP_HTTP_ALLOWED_HOSTS` to the public hostname, preserve the `Authorization` header, disable proxy buffering for SSE, and add connection/rate limits and an IP allowlist where possible. Do not log authorization headers. The application does not terminate TLS itself.
-
-The bearer token is suitable for a private single-user deployment. There is no OAuth flow, per-user identity or per-tool authorization. Rotate the token by changing the environment value and restarting the service.
 
 ## MCP tools
 
@@ -156,12 +128,6 @@ For a source checkout, use this configuration instead:
 |---|---|---|
 | `SCRAPER_MODE` | `auto` | Job Bank loader: `http`, `browser`, or `auto` |
 | `SCRAPER_ARTIFACTS_PATH` | `artifacts` | Browser error screenshots, HTML and traces |
-| `MCP_TRANSPORT` | `stdio` | MCP transport: `stdio` or `http` |
-| `MCP_BEARER_TOKEN` | none | Required bearer token for HTTP; at least 32 bytes |
-| `MCP_HTTP_HOST` | `127.0.0.1` | HTTP listen address |
-| `MCP_HTTP_PORT` | `3000` | HTTP listen port |
-| `MCP_HTTP_ALLOWED_HOSTS` | localhost addresses | Comma-separated allowed `Host` hostnames, without ports |
-| `MCP_HTTP_ALLOWED_ORIGINS` | localhost addresses | Comma-separated allowed `Origin` hostnames, without schemes or ports |
 
 HTTP sessions keep anonymous cookies and `jsessionid` only in memory for one operation. Browser fallback repeats the operation from the beginning instead of trying to reuse the HTTP session.
 
@@ -184,7 +150,7 @@ For later releases, update the version with `npm version patch`, `npm version mi
 npm test
 ```
 
-The Jest suite covers parsers, HTTP mocks, pagination, fallback selection, browser cleanup, the two stateless MCP handlers, and Streamable HTTP discovery, calls, authentication, request validation and shutdown.
+The Jest suite covers parsers, HTTP mocks, pagination, fallback selection, browser cleanup, the two stateless MCP handlers, and startup through a symlinked npm executable.
 
 A small real HTTP search can be run after installation without writing a database:
 

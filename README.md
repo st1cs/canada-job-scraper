@@ -4,6 +4,8 @@ Stateless Node.js MCP server for anonymous searches on the [Government of Canada
 
 The server exposes only two read-only tools: `search_jobs` and `get_job`. It has no database, login, saved-job statuses, email delivery or automatic job applications.
 
+This is an unofficial project and is not affiliated with or endorsed by the Government of Canada. Job Bank pages and internal endpoints may change without notice. Users are responsible for complying with Job Bank terms and keeping request rates reasonable.
+
 ## Requirements
 
 - Node.js 20.18.1 or newer
@@ -171,7 +173,7 @@ Publishing requires an npm account with permission to use the package name. Revi
 npm test
 npm pack --dry-run
 npm login
-npm publish
+npm publish --access public
 ```
 
 For later releases, update the version with `npm version patch`, `npm version minor` or `npm version major`, then run `npm publish` again. An already published version cannot be overwritten.

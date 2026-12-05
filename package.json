@@ -2,13 +2,25 @@
   "name": "canada-job-scraper",
   "version": "2.0.0",
   "description": "Stateless HTTP-first Job Bank scraper with Playwright fallback and MCP",
+  "keywords": [
+    "mcp",
+    "job-bank",
+    "canada",
+    "jobs",
+    "scraper",
+    "cheerio",
+    "playwright"
+  ],
   "main": "index.js",
   "bin": {
     "canada-job-scraper": "./index.js"
   },
   "files": [
     "index.js",
-    "modules/"
+    "modules/mcp/",
+    "modules/parsers/",
+    "modules/scraper/",
+    "!modules/**/*.test.js"
   ],
   "type": "module",
   "engines": {
@@ -18,8 +30,19 @@
     "start": "node index.js",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js"
   },
-  "author": "",
+  "author": "st1cs",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/st1cs/canada-job-scraper.git"
+  },
+  "bugs": {
+    "url": "https://github.com/st1cs/canada-job-scraper/issues"
+  },
+  "homepage": "https://github.com/st1cs/canada-job-scraper#readme",
+  "publishConfig": {
+    "access": "public"
+  },
   "dependencies": {
     "@modelcontextprotocol/node": "^2.1.2",
     "@modelcontextprotocol/server": "^2.4.0",

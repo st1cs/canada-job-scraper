@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { startMcpServer } from "./modules/mcp/server.js";
 import { publicErrorMessage } from "./modules/scraper/errors.js";
@@ -21,7 +22,7 @@ export async function runServer({ mode = process.env.SCRAPER_MODE ?? "auto", log
   return app;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   runServer().catch((error) => {
     console.error(publicErrorMessage(error));
     process.exitCode = 1;

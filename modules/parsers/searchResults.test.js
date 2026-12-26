@@ -32,6 +32,7 @@ describe("search result parser", () => {
       jobTitle: "Software developer",
       business: "Example Inc.",
       salary: "$50.00 hourly",
+      salaryNormalized: { currency: "CAD", min: 50, max: 50, period: "hour" },
       location: "Toronto (ON)",
       province: "ON",
       jobUrl: "https://www.jobbank.gc.ca/jobsearch/jobposting/123",

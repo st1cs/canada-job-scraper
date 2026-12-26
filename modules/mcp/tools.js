@@ -1,9 +1,19 @@
 import * as z from "zod/v4";
-import { publicErrorMessage } from "../scraper/errors.js";
+import { publicErrorDetails } from "../scraper/errors.js";
 
 const province = z.string().regex(/^[A-Za-z]{2}$/).optional();
 const limit = z.number().int().min(1).max(50).default(25);
 const cursor = z.string().max(2048).optional();
+const salaryRange = z.discriminatedUnion("period", [
+  z.object({
+    period: z.literal("annual"),
+    range: z.enum(["20000-39999", "40000-59999", "60000-79999", "80000-99999", "100000+"]),
+  }),
+  z.object({
+    period: z.literal("hourly"),
+    range: z.enum(["0-19.99", "20-29.99", "30-39.99", "40-49.99", "50+"]),
+  }),
+]);
 
 export const searchJobsInputSchema = z.object({
   query: z.string().max(200).optional(),
@@ -12,6 +22,11 @@ export const searchJobsInputSchema = z.object({
   locationParam: z.string().max(500).optional().describe("Job Bank autocomplete identifier for location"),
   lmia: z.array(z.enum(["requested", "approved"])).max(2).optional()
     .describe("LMIA filters: requested for LMIA requested, approved for approved LMIA; pass both to include either"),
+  datePosted: z.enum(["last48h", "last30d", "older30d"]).optional(),
+  hoursOfWork: z.enum(["fullTime", "partTime"]).optional(),
+  employmentType: z.array(z.enum(["permanent", "contract", "seasonal", "casual"])).max(4).optional(),
+  workLocation: z.enum(["remote", "hybrid"]).optional(),
+  salaryRange: salaryRange.optional().describe("Predefined Job Bank salary range; ranges are not custom numeric limits"),
   sort: z.enum(["D", "M"]).default("D"),
   limit,
   cursor,
@@ -32,6 +47,12 @@ const jobSchema = z.object({
   jobTitle: z.string().nullable().optional(),
   business: z.string().nullable().optional(),
   salary: z.string().nullable().optional(),
+  salaryNormalized: z.object({
+    currency: z.enum(["CAD", "USD"]),
+    min: z.number(),
+    max: z.number(),
+    period: z.enum(["hour", "day", "week", "month", "year"]),
+  }).nullable().optional(),
   location: z.string().nullable().optional(),
   province: z.string().nullable().optional(),
   jobUrl: z.string(),
@@ -82,8 +103,17 @@ function textResult(output, text) {
 }
 
 function errorResult(error) {
+  const details = publicErrorDetails(error);
+  const lines = [
+    `Job Bank tool failed: ${details.message}`,
+    `Code: ${details.code}`,
+    `Retryable: ${details.retryable ? "yes" : "no"}`,
+  ];
+  if (details.status !== null) lines.push(`HTTP status: ${details.status}`);
+  if (details.recommendation) lines.push(`Recommendation: ${details.recommendation}`);
   return {
-    content: [{ type: "text", text: `Job Bank tool failed: ${publicErrorMessage(error)}` }],
+    content: [{ type: "text", text: lines.join("\n") }],
+    _meta: { error: details },
     isError: true,
   };
 }

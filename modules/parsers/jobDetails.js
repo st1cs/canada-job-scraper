@@ -11,6 +11,7 @@ import {
   parsePublishedAt,
 } from "./htmlUtils.js";
 import { parseApplicationOptions } from "./applicationOptions.js";
+import { normalizeSalary } from "./salary.js";
 
 function descriptionText($, $description) {
   if (!$description.length) return null;
@@ -50,7 +51,7 @@ export function parseJobDetails(html, { jobId: requestedJobId, baseUrl = JOB_BAN
       .trim();
   const $baseSalary = $("[property='baseSalary']").first().clone();
   $baseSalary.find("[property='unitText']").before(" ");
-  const salary = inlineText($(".salary").first()) || inlineText($baseSalary);
+  const salary = (inlineText($(".salary").first()) || inlineText($baseSalary)).replace(/^Salary\s*/i, "") || null;
   const dateText = inlineText($("[property='datePosted'], .date-business .date").first());
   const externalUrl = absoluteUrl($("#externalJobLink[href]").first().attr("href"), baseUrl);
   const text = htmlToText($.html($("main"))).replace(/\n/g, " ");
@@ -59,7 +60,8 @@ export function parseJobDetails(html, { jobId: requestedJobId, baseUrl = JOB_BAN
     jobId: jobId ?? null,
     jobTitle: inlineText($("h1 [property='title'], h1.title, h1").first()) || null,
     business: inlineText($(".date-business .business [property='name'], .business [property='name'], .business").first()) || null,
-    salary: salary.replace(/^Salary\s*/i, "") || null,
+    salary,
+    salaryNormalized: normalizeSalary(salary),
     location: location || null,
     province: extractProvince(location),
     jobUrl: jobId ? canonicalJobUrl(jobId) : absoluteUrl($("link[rel='canonical']").attr("href"), baseUrl),

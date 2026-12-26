@@ -44,6 +44,11 @@ describe("stateless MCP tool handlers", () => {
       location: "Vancouver",
       locationParam: "123",
       lmia: ["approved"],
+      datePosted: "last30d",
+      hoursOfWork: "partTime",
+      employmentType: ["contract"],
+      workLocation: "remote",
+      salaryRange: { period: "annual", range: "80000-99999" },
       sort: "M",
       limit: 26,
       cursor: "cursor",
@@ -55,6 +60,11 @@ describe("stateless MCP tool handlers", () => {
       location: "Vancouver",
       locationParam: "123",
       lmia: ["approved"],
+      datePosted: "last30d",
+      hoursOfWork: "partTime",
+      employmentType: ["contract"],
+      workLocation: "remote",
+      salaryRange: { period: "annual", range: "80000-99999" },
       sort: "M",
       cursor: "cursor",
       maxPages: 2,
@@ -79,11 +89,18 @@ describe("stateless MCP tool handlers", () => {
     expect(result.content[0].text).toContain("HTTP 503");
     expect(result.content[0].text).not.toContain("secret");
     expect(result.content[0].text).not.toContain("private");
+    expect(result._meta.error).toMatchObject({
+      code: "SCRAPER_ERROR",
+      status: null,
+      retryable: false,
+      recommendation: null,
+    });
   });
 
   it("rejects invalid arguments and arbitrary URLs", () => {
     expect(searchJobsInputSchema.safeParse({ limit: 999 }).success).toBe(false);
     expect(searchJobsInputSchema.safeParse({ lmia: ["expired"] }).success).toBe(false);
+    expect(searchJobsInputSchema.safeParse({ salaryRange: { period: "hourly", range: "100000+" } }).success).toBe(false);
     expect(getJobInputSchema.safeParse({ jobId: "https://example.com" }).success).toBe(false);
   });
 });

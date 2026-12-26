@@ -19,6 +19,50 @@ function validateJobId(jobId) {
   return String(jobId);
 }
 
+function unexpectedResponse(message, cause) {
+  return new ScraperError(message, {
+    code: "UNEXPECTED_RESPONSE",
+    cause,
+    recommendation: "Job Bank may have changed its web protocol; review the endpoint contracts and HTML parsers",
+  });
+}
+
+async function resolveSearchLocation(client, baseUrl, options) {
+  if (!options.location || options.locationParam) return options;
+  const url = new URL("/core/ta-cityprovsuggest_en/select", baseUrl);
+  url.searchParams.set("q", options.location);
+  url.searchParams.set("fq", "NOT postalcode_cnt:0");
+  url.searchParams.set("wt", "json");
+  url.searchParams.set("rows", "25");
+  const { data } = await client.getJson(url, { signal: options.signal });
+  if (!Array.isArray(data?.response?.docs)) throw unexpectedResponse("Job Bank returned an invalid location autocomplete response");
+  const province = options.province?.toUpperCase();
+  const suggestion = province
+    ? data.response.docs.find((doc) => doc.province_cd === province)
+    : data.response.docs[0];
+  if (!suggestion) {
+    throw new ScraperError(`No Job Bank location matched "${options.location}"${province ? ` in ${province}` : ""}`, {
+      code: "LOCATION_NOT_FOUND",
+      recommendation: "Use a more specific city, province, or postal code supported by Job Bank autocomplete",
+    });
+  }
+
+  if (suggestion.docid?.startsWith("PR") && suggestion.province_cd && suggestion.province_name) {
+    return { ...options, location: suggestion.province_name, locationParam: String(suggestion.province_cd) };
+  }
+  if (suggestion.docid?.startsWith("P") && suggestion.postalcode) {
+    return { ...options, location: suggestion.postalcode, locationParam: String(suggestion.postalcode) };
+  }
+  if (suggestion.city_id && suggestion.name && suggestion.province_cd) {
+    return {
+      ...options,
+      location: `${suggestion.name}, ${suggestion.province_cd}`,
+      locationParam: String(suggestion.city_id),
+    };
+  }
+  throw unexpectedResponse("Job Bank returned an incomplete location autocomplete suggestion");
+}
+
 function mergeOptions(...groups) {
   const seen = new Set();
   return groups.flat().filter((option) => {
@@ -38,6 +82,7 @@ export class HttpScraper {
   async searchJobs(options = {}) {
     const limit = options.limit ?? 25;
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error("limit must be between 1 and 100");
+    const settings = await resolveSearchLocation(this.client, this.baseUrl, options);
     const { page, offset } = decodeSearchCursor(options.cursor);
     const maxPages = options.maxPages ?? Math.max(1, Math.ceil((offset + limit) / 25));
     if (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > 20) throw new Error("maxPages must be between 1 and 20");
@@ -51,12 +96,12 @@ export class HttpScraper {
 
     while (hasMore && pagesFetched < maxPages && jobs.length < limit) {
       const url = pagesFetched === 0
-        ? buildSearchUrl({ ...options, page: currentPage, baseUrl: this.baseUrl })
+        ? buildSearchUrl({ ...settings, page: currentPage, baseUrl: this.baseUrl })
         : new URL("/jobsearch/job_search_loader.xhtml", this.baseUrl ?? undefined).toString();
       const { html } = await this.client.getHtml(url, { signal: options.signal });
       this.client.learnSession(html);
       if (!isSearchResponse(html)) {
-        throw new ScraperError("Job Bank returned an unexpected search response", { code: "UNEXPECTED_RESPONSE" });
+        throw unexpectedResponse("Job Bank returned an unexpected search response; the search HTML contract may have changed");
       }
 
       const parsed = parseSearchResults(html, { baseUrl: this.baseUrl });
@@ -113,7 +158,12 @@ export class HttpScraper {
     if (!form) return job;
     const body = buildApplicationRequestBody(form);
     const { html: partialResponse } = await this.client.postForm(canonicalJobUrl(jobId), body, { signal });
-    const applicationOptions = parseApplicationOptionsResponse(partialResponse);
+    let applicationOptions;
+    try {
+      applicationOptions = parseApplicationOptionsResponse(partialResponse);
+    } catch (cause) {
+      throw unexpectedResponse("Job Bank returned an unexpected application-options JSF partial response", cause);
+    }
     job.applicationOptions = mergeOptions(job.applicationOptions, applicationOptions);
     return job;
   }

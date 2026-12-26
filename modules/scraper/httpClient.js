@@ -17,7 +17,7 @@ export class HttpClient {
   constructor({
     baseUrl = JOB_BANK_ORIGIN,
     fetchImpl = fetch,
-    userAgent = "CanadaJobScraper/2.0 (+https://www.jobbank.gc.ca/)",
+    userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
     timeoutMs = 15_000,
     minIntervalMs = 1_000,
     retries = 2,
@@ -96,10 +96,20 @@ export class HttpClient {
           signal,
         });
       } catch (error) {
-        if (isAbortError(error)) {
-          throw new ScraperError("Job Bank request timed out or was aborted", { code: "REQUEST_ABORTED", cause: error });
+        if (isAbortError(error) || signal?.aborted) {
+          throw new ScraperError("Job Bank request timed out or was aborted", {
+            code: "REQUEST_ABORTED",
+            cause: error,
+            retryable: true,
+            recommendation: "Check the network connection and retry the request",
+          });
         }
-        throw new ScraperError("Could not connect to Job Bank", { code: "NETWORK_ERROR", cause: error });
+        throw new ScraperError("Could not connect to Job Bank", {
+          code: "NETWORK_ERROR",
+          cause: error,
+          retryable: true,
+          recommendation: "Check the network connection and retry the request",
+        });
       }
 
       this.storeCookies(response);
@@ -141,6 +151,12 @@ export class HttpClient {
         lastError = new ScraperError(`Job Bank returned HTTP ${response.status} for ${displayUrl(finalUrl)}`, {
           code: "HTTP_ERROR",
           status: response.status,
+          retryable,
+          recommendation: response.status === 429
+            ? "Wait before retrying and reduce the request frequency"
+            : response.status >= 500
+              ? "Retry later; if the problem persists, Job Bank may be unavailable or its web protocol may have changed"
+              : "Check the request parameters; this response should not be retried automatically",
         });
         if (!retryable || attempt === attempts - 1) throw lastError;
       } catch (error) {
@@ -157,6 +173,22 @@ export class HttpClient {
   async getHtml(value, options) {
     const { response, finalUrl } = await this.request(value, options);
     return { html: await response.text(), finalUrl };
+  }
+
+  async getJson(value, options) {
+    const { response, finalUrl } = await this.request(value, {
+      ...options,
+      headers: { ...options?.headers, Accept: "application/json" },
+    });
+    try {
+      return { data: await response.json(), finalUrl };
+    } catch (cause) {
+      throw new ScraperError("Job Bank returned invalid JSON; the endpoint contract may have changed", {
+        code: "UNEXPECTED_RESPONSE",
+        cause,
+        recommendation: "Review the Job Bank JSON endpoint contract",
+      });
+    }
   }
 
   async postForm(value, body, { signal } = {}) {

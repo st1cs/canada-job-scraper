@@ -9,6 +9,7 @@ import {
   normalizeJobUrl,
   parsePublishedAt,
 } from "./htmlUtils.js";
+import { normalizeSalary } from "./salary.js";
 
 export function parseSearchResults(html, { baseUrl = JOB_BANK_ORIGIN } = {}) {
   const $ = load(html);
@@ -35,12 +36,14 @@ export function parseSearchResults(html, { baseUrl = JOB_BANK_ORIGIN } = {}) {
     const externalHref = isExternal
       ? resultUrl
       : absoluteUrl($article.find("a.external[href], a[rel~='external'][href]").first().attr("href"), baseUrl);
+    const salary = inlineText($article.find(".salary").first()).replace(/^Salary\s*/i, "") || null;
 
     jobs.push({
       jobId,
       jobTitle: inlineText($article.find(".noctitle").first()) || null,
       business: inlineText($article.find(".business").first()) || null,
-      salary: inlineText($article.find(".salary").first()).replace(/^Salary\s*/i, "") || null,
+      salary,
+      salaryNormalized: normalizeSalary(salary),
       location: location || null,
       province: extractProvince(location),
       jobUrl: normalizeJobUrl(href, jobId),

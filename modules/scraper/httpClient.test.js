@@ -42,6 +42,22 @@ describe("HttpClient", () => {
     expect(postFetch).toHaveBeenCalledTimes(1);
   });
 
+  it("parses JSON and reports an invalid endpoint contract", async () => {
+    const fetchImpl = jest.fn()
+      .mockResolvedValueOnce(htmlResponse(JSON.stringify({ response: { docs: [{ city_id: "22437" }] } })))
+      .mockResolvedValueOnce(htmlResponse("not json"));
+    const client = new HttpClient({ fetchImpl, minIntervalMs: 0, retries: 0 });
+
+    const { data } = await client.getJson("/core/ta-cityprovsuggest_en/select");
+    expect(data.response.docs[0].city_id).toBe("22437");
+    expect(fetchImpl.mock.calls[0][1].headers.get("Accept")).toBe("application/json");
+    await expect(client.getJson("/invalid")).rejects.toMatchObject({
+      code: "UNEXPECTED_RESPONSE",
+      retryable: false,
+      recommendation: expect.any(String),
+    });
+  });
+
   it("turns HTTP failures and timeouts into controlled errors", async () => {
     const notFound = new HttpClient({ fetchImpl: jest.fn().mockResolvedValue(htmlResponse("missing", { status: 404 })), minIntervalMs: 0 });
     await expect(notFound.request("/jobposting/1;jsessionid=private")).rejects.toThrow("HTTP 404");

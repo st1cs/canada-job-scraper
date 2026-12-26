@@ -11,7 +11,7 @@ describe("package entry point", () => {
     const executable = join(directory, "canada-job-scraper");
     await symlink(fileURLToPath(new URL("./index.js", import.meta.url)), executable);
     const child = spawn(process.execPath, [executable], {
-      env: { ...process.env, MCP_TRANSPORT: "stdio", SCRAPER_MODE: "http" },
+      env: { ...process.env, MCP_TRANSPORT: "stdio" },
       stdio: ["ignore", "pipe", "pipe"],
     });
     const exited = new Promise((resolve) => child.once("exit", resolve));

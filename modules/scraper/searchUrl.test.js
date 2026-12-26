@@ -18,6 +18,25 @@ describe("search URL and cursors", () => {
     expect(() => buildSearchUrl({ lmia: ["expired"] })).toThrow("Unsupported LMIA filter");
   });
 
+  it("maps date, employment, work location and salary filters", () => {
+    const url = new URL(buildSearchUrl({
+      datePosted: "last48h",
+      hoursOfWork: "fullTime",
+      employmentType: ["permanent", "contract"],
+      workLocation: "hybrid",
+      salaryRange: { period: "hourly", range: "30-39.99" },
+    }));
+    expect(url.searchParams.get("fage")).toBe("2");
+    expect(url.searchParams.get("fper")).toBe("F");
+    expect(url.searchParams.getAll("fter")).toEqual(["P", "T"]);
+    expect(url.searchParams.get("fskl")).toBe("100000");
+    expect(url.searchParams.get("fwhcl")).toBe("C");
+
+    const annual = new URL(buildSearchUrl({ salaryRange: { period: "annual", range: "100000+" } }));
+    expect(annual.searchParams.get("fwcl")).toBe("A");
+    expect(() => buildSearchUrl({ salaryRange: { period: "annual", range: "custom" } })).toThrow("Unsupported salary range");
+  });
+
   it("requires the autocomplete location parameter", () => {
     expect(() => buildSearchUrl({ location: "Toronto" })).toThrow("locationParam");
     const url = new URL(buildSearchUrl({ location: "Toronto", locationParam: "123" }));

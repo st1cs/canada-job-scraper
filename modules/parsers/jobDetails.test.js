@@ -26,6 +26,7 @@ describe("job details parser", () => {
       jobTitle: "Software developer",
       business: "Example Inc.",
       salary: "$100,000 annually",
+      salaryNormalized: { currency: "CAD", min: 100000, max: 100000, period: "year" },
       location: "Toronto (ON)",
       province: "ON",
       publishedAt: "2026-12-01",
@@ -48,6 +49,7 @@ describe("job details parser", () => {
       location: "Toronto (ON)",
       province: "ON",
       salary: "$10,000 MONTH monthly",
+      salaryNormalized: { currency: "CAD", min: 10000, max: 10000, period: "month" },
       description: "External description",
     });
   });

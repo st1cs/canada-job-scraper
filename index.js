@@ -6,10 +6,10 @@ import { startMcpServer } from "./modules/mcp/server.js";
 import { publicErrorMessage } from "./modules/scraper/errors.js";
 import { JobScraper } from "./modules/scraper/index.js";
 
-export async function runServer({ mode = process.env.SCRAPER_MODE ?? "auto", logger = console } = {}) {
+export async function runServer({ logger = console } = {}) {
   const controller = new AbortController();
   const app = await startMcpServer({
-    scraper: new JobScraper({ mode, logger }),
+    scraper: new JobScraper(),
     logger,
     signal: controller.signal,
   });

@@ -1,19 +1,18 @@
 {
   "name": "canada-job-scraper",
   "version": "2.0.0",
-  "description": "Stateless HTTP-first Job Bank scraper with Playwright fallback and MCP",
+  "description": "Stateless HTTP-only Job Bank scraper with MCP",
   "keywords": [
     "mcp",
     "job-bank",
     "canada",
     "jobs",
     "scraper",
-    "cheerio",
-    "playwright"
+    "cheerio"
   ],
   "main": "index.js",
   "bin": {
-    "canada-job-scraper": "./index.js"
+    "canada-job-scraper": "index.js"
   },
   "files": [
     "index.js",
@@ -45,9 +44,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.4.0",
-    "@playwright/browser-chromium": "^1.65.1",
     "cheerio": "^1.2.0",
-    "playwright": "^1.65.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

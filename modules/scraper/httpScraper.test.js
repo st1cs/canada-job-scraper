@@ -8,6 +8,7 @@ function article(id, title = `Job ${id}`) {
 function mockClient() {
   return {
     getHtml: jest.fn(),
+    getJson: jest.fn(),
     postForm: jest.fn(),
     learnSession: jest.fn(),
     close: jest.fn(),
@@ -62,6 +63,44 @@ describe("HttpScraper", () => {
     expect(client.getHtml).toHaveBeenCalledTimes(2);
   });
 
+  it("resolves locations through Job Bank autocomplete before searching", async () => {
+    const client = mockClient();
+    client.getJson.mockResolvedValue({
+      data: {
+        response: {
+          docs: [
+            { docid: "C1", name: "Toronto", city_id: "1", province_cd: "BC" },
+            { docid: "C22437", name: "Toronto", city_id: "22437", province_cd: "ON" },
+          ],
+        },
+      },
+    });
+    client.getHtml.mockResolvedValue({ html: article("1") });
+    const scraper = new HttpScraper({ client });
+
+    await scraper.searchJobs({ location: "Toronto", province: "on", limit: 1 });
+    const autocompleteUrl = client.getJson.mock.calls[0][0];
+    const searchUrl = new URL(client.getHtml.mock.calls[0][0]);
+    expect(autocompleteUrl.pathname).toBe("/core/ta-cityprovsuggest_en/select");
+    expect(autocompleteUrl.searchParams.get("q")).toBe("Toronto");
+    expect(searchUrl.searchParams.get("locationstring")).toBe("Toronto, ON");
+    expect(searchUrl.searchParams.get("locationparam")).toBe("22437");
+  });
+
+  it("reports missing and malformed autocomplete responses", async () => {
+    const client = mockClient();
+    client.getJson.mockResolvedValueOnce({ data: { response: { docs: [] } } });
+    const scraper = new HttpScraper({ client });
+    await expect(scraper.searchJobs({ location: "Unknown" })).rejects.toMatchObject({
+      code: "LOCATION_NOT_FOUND",
+      retryable: false,
+      recommendation: expect.any(String),
+    });
+
+    client.getJson.mockResolvedValueOnce({ data: { unexpected: true } });
+    await expect(scraper.searchJobs({ location: "Toronto" })).rejects.toMatchObject({ code: "UNEXPECTED_RESPONSE" });
+  });
+
   it("requests application options separately and merges external options", async () => {
     const client = mockClient();
     const details = `<main><section class="job-posting-content"><h1><span property="title">Developer</span></h1>
@@ -84,6 +123,12 @@ describe("HttpScraper", () => {
     expect(client.postForm).toHaveBeenCalledTimes(1);
     expect(client.postForm.mock.calls[0][0]).toBe("https://www.jobbank.gc.ca/jobsearch/jobposting/1");
     expect(client.postForm.mock.calls[0][1].get("jakarta.faces.partial.ajax")).toBe("true");
+
+    client.postForm.mockResolvedValueOnce({ html: "<partial-response>invalid</partial-response>" });
+    await expect(scraper.getJob("1", { includeApplicationOptions: true })).rejects.toMatchObject({
+      code: "UNEXPECTED_RESPONSE",
+      recommendation: expect.any(String),
+    });
   });
 
   it("rejects unexpected search and expired job responses", async () => {

@@ -6,3 +6,4 @@ export {
   extractApplicationHtml,
 } from "./applicationOptions.js";
 export { JOB_BANK_ORIGIN, canonicalJobUrl, extractJobId } from "./htmlUtils.js";
+export { normalizeSalary } from "./salary.js";
